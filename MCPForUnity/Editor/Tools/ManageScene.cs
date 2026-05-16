@@ -610,6 +610,16 @@ namespace MCPForUnity.Editor.Tools
                     return new SuccessResponse(message, BuildScreenshotResponseData(result, targetCamera.name, includeImage));
                 }
 
+                if (!Application.isBatchMode)
+                {
+                    if (resolvedSuperSize > 1)
+                    {
+                        return new ErrorResponse(
+                            "Default game_view screenshot now captures real Editor Game View pixels and does not support super_size above 1. Remove 'super_size' or specify a camera for camera-rendered supersampling.");
+                    }
+                    return CaptureGameViewPixelScreenshot(cmd, fileName, includeImage, maxResolution);
+                }
+
                 if (includeImage && Application.isPlaying)
                 {
                     if (!Application.isBatchMode) EnsureGameView();
@@ -769,6 +779,113 @@ namespace MCPForUnity.Editor.Tools
             }
 
             return data;
+        }
+
+        private static object CaptureGameViewPixelScreenshot(
+            SceneCommand cmd,
+            string fileName,
+            bool includeImage,
+            int maxResolution)
+        {
+            EditorWindow gameView = null;
+            Texture2D tex = null;
+            Texture2D downscaled = null;
+            try
+            {
+                var gameViewType = Type.GetType("UnityEditor.GameView,UnityEditor");
+                if (gameViewType == null)
+                    return new ErrorResponse("Cannot capture Game View pixels because UnityEditor.GameView type was not found.");
+
+                gameView = EditorWindow.GetWindow(gameViewType);
+                if (gameView == null)
+                    return new ErrorResponse("Cannot capture Game View pixels because no Game View window is available.");
+
+                gameView.Focus();
+                gameView.Repaint();
+                EditorApplication.QueuePlayerLoopUpdate();
+
+                Rect rect = gameView.position;
+                int width = Mathf.RoundToInt(rect.width);
+                int height = Mathf.RoundToInt(rect.height);
+                if (width <= 0 || height <= 0)
+                    return new ErrorResponse("Cannot capture Game View pixels because the Game View window size is invalid.");
+
+                // 读取 Editor 层 GameView 窗口真实屏幕像素，而不是重新渲染 Camera。
+                Color[] pixels = UnityEditorInternal.InternalEditorUtility.ReadScreenPixel(
+                    new Vector2(rect.x, rect.y), width, height);
+                tex = new Texture2D(width, height, TextureFormat.RGB24, false);
+                tex.SetPixels(pixels);
+                tex.Apply();
+
+                string folder = ResolveAbsoluteOutputFolder(cmd.outputFolder);
+                Directory.CreateDirectory(folder);
+                string name = BuildGameViewPixelFileName(fileName);
+                string fullPath = Path.Combine(folder, name).Replace('\\', '/');
+                for (int i = 1; File.Exists(fullPath); i++)
+                {
+                    string baseName = Path.GetFileNameWithoutExtension(name);
+                    fullPath = Path.Combine(folder, $"{baseName}-{i}.png").Replace('\\', '/');
+                }
+
+                byte[] png = tex.EncodeToPNG();
+                File.WriteAllBytes(fullPath, png);
+
+                string imageBase64 = null;
+                int imageWidth = 0;
+                int imageHeight = 0;
+                if (includeImage)
+                {
+                    int targetMax = maxResolution > 0 ? maxResolution : 640;
+                    if (width > targetMax || height > targetMax)
+                    {
+                        downscaled = ScreenshotUtility.DownscaleTexture(tex, targetMax);
+                        imageBase64 = Convert.ToBase64String(downscaled.EncodeToPNG());
+                        imageWidth = downscaled.width;
+                        imageHeight = downscaled.height;
+                    }
+                    else
+                    {
+                        imageBase64 = Convert.ToBase64String(png);
+                        imageWidth = width;
+                        imageHeight = height;
+                    }
+                }
+
+                string projectRelativePath = ScreenshotUtility.ToProjectRelativePath(fullPath);
+                if (ScreenshotUtility.IsUnderAssets(projectRelativePath))
+                    AssetDatabase.ImportAsset(projectRelativePath, ImportAssetOptions.ForceSynchronousImport);
+
+                var result = new ScreenshotCaptureResult(
+                    fullPath, projectRelativePath, 1, false, imageBase64, imageWidth, imageHeight);
+                var data = BuildScreenshotResponseData(result, "Editor Game View", includeImage);
+                data["captureMode"] = "editor_game_view_pixels";
+                data["imageWidth"] = includeImage && imageWidth > 0 ? imageWidth : width;
+                data["imageHeight"] = includeImage && imageHeight > 0 ? imageHeight : height;
+                return new SuccessResponse(
+                    $"Game View pixels captured to '{projectRelativePath}' (Editor Game View window).",
+                    data);
+            }
+            catch (Exception e)
+            {
+                return new ErrorResponse($"Error capturing Game View pixels: {e.Message}");
+            }
+            finally
+            {
+                if (tex != null) UnityEngine.Object.DestroyImmediate(tex);
+                if (downscaled != null) UnityEngine.Object.DestroyImmediate(downscaled);
+            }
+        }
+
+        private static string BuildGameViewPixelFileName(string fileName)
+        {
+            string name = string.IsNullOrWhiteSpace(fileName)
+                ? $"gameview-editor-pixels-{DateTime.Now:yyyyMMdd-HHmmss}.png"
+                : fileName.Trim();
+            foreach (char c in Path.GetInvalidFileNameChars())
+                name = name.Replace(c, '_');
+            if (!name.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+                name += ".png";
+            return name;
         }
 
         private static object CaptureSceneViewScreenshot(

@@ -61,8 +61,8 @@ ALL_ACTIONS = SETUP_ACTIONS + CREATION_ACTIONS + CONFIGURATION_ACTIONS + EXTENSI
         "- release_override: Release camera override\n"
         "- list_cameras: List all cameras with status\n\n"
         "CAPTURE:\n"
-        "- screenshot: Capture a screenshot. By default (no camera specified) uses ScreenCapture API, "
-        "which captures all render layers including Screen Space - Overlay UI canvases. "
+        "- screenshot: Capture a screenshot. By default (no camera specified) captures real Editor Game View "
+        "window pixels, matching what the Game tab shows. "
         "Specifying a camera uses direct camera rendering, which EXCLUDES Screen Space - Overlay canvases "
         "(use only when you need a specific viewpoint without UI). "
         "Supports include_image=true for inline base64 PNG, "
@@ -95,7 +95,7 @@ async def manage_camera(
         "Screenshot supersize multiplier (integer >= 1)."] = None,
     camera: Annotated[str | None,
         "Camera to capture from (name, path, or instance ID). "
-        "Omit to use ScreenCapture API (captures all layers including Screen Space Overlay UI). "
+        "Omit to capture real Editor Game View window pixels. "
         "Specify only when you need a particular camera viewpoint; note that Screen Space - Overlay "
         "canvases will NOT appear in camera-rendered captures."] = None,
     include_image: Annotated[bool | str | None,
@@ -103,7 +103,7 @@ async def manage_camera(
     max_resolution: Annotated[int | str | None,
         "Max resolution (longest edge px) for inline image. Default 640."] = None,
     capture_source: Annotated[Literal["game_view", "scene_view"] | None,
-        "Screenshot source. 'game_view' (default) captures the game/camera path; "
+        "Screenshot source. 'game_view' (default) captures real Editor Game View window pixels; "
         "'scene_view' captures the active Unity Scene View viewport."] = None,
     batch: Annotated[str | None,
         "Batch capture mode: 'surround' (6 angles) or 'orbit' (configurable grid)."] = None,

@@ -1,0 +1,28 @@
+{
+    "builtBy":  "official @knolo/box@0.1.4",
+    "verifiedWith":  "official @knolo/cli@6.2.13",
+    "scope":  "skills",
+    "format":  "v5-knowledge-image",
+    "bytes":  9319,
+    "stateRoot":  "sha256-416acaa99f938e1b51e605e4eac088854dab86af5d8f670b68cd4cde491ae033",
+    "exportByteSha256":  "4cde0a2ee75b83b1b07da93aac64a9dfee492b842faab33bda07d7c96271a3f1",
+    "license":  "Apache-2.0",
+    "officialKnoloIntegrationTest":  "Official MCP query executed; portable receipt exported, verified and cited.",
+    "builtAt":  "2026-12-24T21:15:10.0716362+08:00",
+    "mcpToolCalls":  [
+                         "knolo_status -\u003e ready",
+                         "knolo_verify -\u003e valid=true",
+                         "knolo_search query=\"rubric evidence lab\" -\u003e hit with receipt"
+                     ],
+    "queryReceiptId":  "qr_787287ff70c14976ada71245",
+    "receiptVerification":  {
+                                "ok":  true,
+                                "version":  "knolo-receipt-bundle-v1",
+                                "type":  "openclaw-knolo-query-v1",
+                                "principal":  "box:reader",
+                                "integrity":  "record-and-replay",
+                                "decision":  "allow"
+                            },
+    "citationVersion":  "knolo-verified-answer-v1",
+    "bundleSha256":  "sha256-b86f50e3bc7e0f5bae0349b8d51f66d8e963451e9fbedb665f0620cea4f80539"
+}
